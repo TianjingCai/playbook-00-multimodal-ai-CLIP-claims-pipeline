@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claims/store.py</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #191919; color: #e8e4df; }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 24px 80px; }
+    a { color: #f0a090; }
+    h1 { margin-bottom: 8px; }
+    h2 { margin-top: 36px; border-top: 1px solid #3a3532; padding-top: 20px; }
+    .muted { color: #b7b0a8; }
+    pre { background: #242220; border: 1px solid #3a3532; border-radius: 10px; padding: 14px 16px; overflow: auto; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .sig { color: #f0a090; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #3a3532; }
+    th { color: #b7b0a8; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="index.html">← claims package</a></p>
+    <h1><code>claims/store.py</code></h1>
+    <p class="muted">Creates the Weaviate collection and loads the sample claims. Each claim becomes one object: ordinary fields plus three named vectors, <code>text</code>, <code>xray</code>, and <code>photo</code>.</p>
+    <p><code>VECTORS = ("text", "xray", "photo")</code> is the list of those three vector names.</p>
+
+    <h2><span class="sig">connect()</span></h2>
+    <pre><code>def connect() -&gt; weaviate.WeaviateClient:</code></pre>
+    <p>Opens a client to local Weaviate using <code>config.WEAVIATE_HOST</code>, <code>WEAVIATE_PORT</code>, and <code>WEAVIATE_GRPC_PORT</code>. Callers must close the client when finished.</p>
+
+    <h2><span class="sig">create_collection(client, replace=True)</span></h2>
+    <pre><code>def create_collection(client, replace: bool = True):</code></pre>
+    <p>Builds the empty <code>ClaimDocument</code> collection. It defines field names and types, plus the three vector slots. It does not load claim data.</p>
+    <ul>
+      <li>If the collection already exists and <code>replace=False</code>, it reuses it.</li>
+      <li>If it exists and <code>replace=True</code> (the default), it deletes the old collection and creates a new one. That is why a reload starts clean.</li>
+    </ul>
+    <p>Properties include claim id, pet, breed, clinic, policy, notes, image paths, deductible, co-pay, coverage flags, claim history, and total claimed. The image path fields use <code>skip_vectorization=True</code> because this pipeline supplies its own CLIP vectors.</p>
+    <p>Each named vector uses a self-provided HNSW index with cosine distance. “Self-provided” means Python sends the vectors; Weaviate does not embed the text itself.</p>
+
+    <h2><span class="sig">_file_for(folder, pet)</span></h2>
+    <pre><code>def _file_for(folder: Path, pet: str) -&gt; Optional[Path]:</code></pre>
+    <p>Finds one image for a pet. It looks in <code>folder</code> for filenames that start with the pet name plus underscore, case-insensitive, such as <code>emma_...</code>. If several match, it returns the first after sorting. If none match, it returns <code>None</code>.</p>
+
+    <h2><span class="sig">_stored_path(path)</span></h2>
+    <pre><code>def _stored_path(path: Path) -&gt; str:</code></pre>
+    <p>Turns an image path into the string stored on the claim. If the file is inside the repository, the stored value is relative, such as <code>data/PetPhotos/emma_....jpg</code>. If it is outside the repo, the absolute path is stored.</p>
+
+    <h2><span class="sig">load_claims()</span></h2>
+    <pre><code>def load_claims() -&gt; List[Dict]:</code></pre>
+    <p>Reads the sample files and returns one dictionary per claim. It does not talk to Weaviate and does not run CLIP.</p>
+    <p>For each policy CSV row it:</p>
+    <ul>
+      <li>copies policy fields</li>
+      <li>reads <code>ClaimNotes/&lt;claim_id&gt;_description.txt</code> and <code>VetNotes/&lt;claim_id&gt;_vet_notes.txt</code></li>
+      <li>finds the X-ray and photo by pet name</li>
+      <li>filters claim-history rows for that claim id, stores them as JSON text, and sums the amounts</li>
+    </ul>
+    <p>The dictionary keys match the collection properties. That is the record later passed as <code>properties=claim</code>.</p>
+
+    <h2><span class="sig">ingest(client, verbose=True)</span></h2>
+    <pre><code>def ingest(client, verbose: bool = True) -&gt; int:</code></pre>
+    <p>The full load:</p>
+    <ol>
+      <li>Create or replace the collection.</li>
+      <li>Call <code>load_claims()</code>.</li>
+      <li>For each claim, embed the note, X-ray, and photo.</li>
+      <li>Insert one Weaviate object with <code>properties=claim</code> and <code>vector={"text": ..., "xray": ..., "photo": ...}</code>.</li>
+      <li>Give the object a stable UUID derived from the claim id, so <code>CLM001</code> always gets the same id.</li>
+    </ol>
+    <p>If <code>verbose</code> is true, it prints a line such as <code>CLM001 Emma (Goldendoodle): note, X-ray and photo embedded</code>. If any insert failed, it raises an error. Otherwise it returns the number of objects in the collection.</p>
+    <p>This is where the claim fields and the three vectors become associated: they are written onto the same object in one <code>add_object</code> call.</p>
+
+    <h2><span class="sig">history(claim)</span></h2>
+    <pre><code>def history(claim: Dict) -&gt; List[Dict]:</code></pre>
+    <p>Parses the stored <code>claim_history</code> JSON string back into a list of dictionaries. If the field is missing, it returns an empty list.</p>
+  </main>
+</body>
+</html>

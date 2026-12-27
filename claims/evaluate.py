@@ -16,27 +16,41 @@ from PIL import Image, ImageOps
 
 from claims import config, search, store
 
+# Image edits used to test whether search still finds the original claim.
 EDITS: Dict[str, Callable[[Image.Image], Image.Image]] = {
     "crop 70%": lambda im: im.crop((int(im.width * .15), int(im.height * .15), int(im.width * .85), int(im.height * .85))),
-    "flip": ImageOps.mirror,
-    "grey": lambda im: ImageOps.grayscale(im).convert("RGB"),
+    "flip": ImageOps.mirror,  # left-right mirror
+    "grey": lambda im: ImageOps.grayscale(im).convert("RGB"),  # CLIP still wants 3 channels
     "rotate 10°": lambda im: im.rotate(10, expand=True, fillcolor=(0, 0, 0)),
     "shrink to 96 px": lambda im: im.resize((96, max(1, int(96 * im.height / im.width)))),
 }
 
 
 def _score(rows: List[Dict]) -> Dict:
+    """Summarize one test. rank 1 = right claim first; rank 0 = not found.
+
+    top1: fraction of queries whose rank is 1.
+    mean_reciprocal_rank (MRR): average of 1/rank. Rank 1 scores 1.0, rank 2 scores 0.5.
+    results: the original rows, kept so render() can list misses.
+    """
     ranks = [r["rank"] for r in rows]
     return {"queries": len(rows), "top1": round(sum(r == 1 for r in ranks) / len(ranks), 2),
             "mean_reciprocal_rank": round(sum(1 / r for r in ranks if r) / len(ranks), 2), "results": rows}
 
 
 def _rank(results: List[Dict], claim_id: str) -> int:
+    """1-based position of claim_id in the search hits, or 0 if missing."""
     ids = [r["claim_id"] for r in results]
     return ids.index(claim_id) + 1 if claim_id in ids else 0
 
 
 def run(client) -> Dict:
+    """Run every retrieval test. limit=n asks for all claims so rank can be measured.
+
+    client: open Weaviate connection with claims already loaded.
+    Vet-note tests query with words that were not stored as the claim description.
+    Keyword search uses claim_note only, so stored vet notes are not the answer key.
+    """
     claims = store.load_claims()
     n = len(claims)
     out = {}
@@ -72,6 +86,7 @@ def run(client) -> Dict:
 
 
 def render(results: Dict) -> str:
+    """Turn scored results into the terminal table, then list queries that missed rank 1."""
     lines = [f"{'Test':<36}{'Queries':>8}{'Top-1':>8}{'MRR':>7}"]
     for name, r in results.items():
         lines.append(f"{name:<36}{r['queries']:>8}{r['top1']:>8.2f}{r['mean_reciprocal_rank']:>7.2f}")
@@ -84,6 +99,7 @@ def render(results: Dict) -> str:
 
 
 def main() -> None:
+    """Connect, refuse to run if ClaimDocument is missing, write output/evaluation.json, print the table."""
     client = store.connect()
     try:
         if not client.collections.exists(config.COLLECTION):

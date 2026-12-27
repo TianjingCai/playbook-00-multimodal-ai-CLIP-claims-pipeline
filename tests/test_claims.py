@@ -40,6 +40,19 @@ def client():
     db.close()
 
 
+def test_second_ingest_reuses_unchanged_vectors(client):
+    first = client.collections.get(config.COLLECTION).query.fetch_object_by_id(
+        store.claim_uuid("CLM001"), include_vector=True)
+    store.ingest(client, verbose=False)
+    second = client.collections.get(config.COLLECTION).query.fetch_object_by_id(
+        store.claim_uuid("CLM001"), include_vector=True)
+    assert first.properties["text_hash"] == second.properties["text_hash"]
+    assert np.allclose(first.vector["text"], second.vector["text"])
+    assert np.allclose(first.vector["photo"], second.vector["photo"])
+    assert np.allclose(first.vector["xray"], second.vector["xray"])
+    assert len(client.collections.get(config.COLLECTION)) == 5
+
+
 def test_search_by_each_modality(client):
     assert search.by_description(client, "a photo of a French Bulldog", 1)[0]["pet_name"] == "Jack"
     assert search.by_photo(client, config.PHOTOS / "otis_pauline-loroy-U3aF7hgUSrk-unsplash.jpg", 1)[0]["pet_name"] == "Otis"

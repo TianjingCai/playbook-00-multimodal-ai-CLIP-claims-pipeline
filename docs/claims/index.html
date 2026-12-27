@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claims package — function guide</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #191919; color: #e8e4df; }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 24px 80px; }
+    h1 { font-size: 1.8rem; margin: 0 0 8px; }
+    p.lead { color: #b7b0a8; margin-top: 0; }
+    a { color: #f0a090; }
+    ol { padding-left: 1.2rem; }
+    li { margin: 14px 0; }
+    .file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .note { background: #242220; border: 1px solid #3a3532; border-radius: 10px; padding: 14px 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>claims package</h1>
+    <p class="lead">One page per file in <span class="file">claims/</span>. Each page explains what the file is for, then what every function does.</p>
+    <ol>
+      <li><a href="init.html"><span class="file">__init__.py</span></a> — marks <span class="file">claims</span> as a Python package.</li>
+      <li><a href="config.html"><span class="file">config.py</span></a> — paths, Weaviate connection settings, CLIP model name.</li>
+      <li><a href="embeddings.html"><span class="file">embeddings.py</span></a> — turns text or an image into a CLIP vector.</li>
+      <li><a href="store.html"><span class="file">store.py</span></a> — creates the Weaviate collection and loads the sample claims.</li>
+      <li><a href="search.html"><span class="file">search.py</span></a> — searches claims by text, photo, X-ray, or keywords.</li>
+      <li><a href="evaluate.html"><span class="file">evaluate.py</span></a> — measures how often search finds the right claim.</li>
+    </ol>
+    <div class="note">
+      Typical flow: <span class="file">store.ingest()</span> reads the files, <span class="file">embeddings</span> makes the vectors, Weaviate stores one object per claim, then <span class="file">search</span> compares a query vector with <span class="file">text</span>, <span class="file">xray</span>, or <span class="file">photo</span> and returns the matching claim details.
+    </div>
+  </main>
+</body>
+</html>

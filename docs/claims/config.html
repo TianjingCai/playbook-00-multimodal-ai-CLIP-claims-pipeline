@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claims/config.py</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #191919; color: #e8e4df; }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 24px 80px; }
+    a { color: #f0a090; }
+    h1 { margin-bottom: 8px; }
+    .muted { color: #b7b0a8; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 28px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #3a3532; }
+    th { color: #b7b0a8; font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    pre { background: #242220; border: 1px solid #3a3532; border-radius: 10px; padding: 14px 16px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="index.html">← claims package</a></p>
+    <h1><code>claims/config.py</code></h1>
+    <p class="muted">This file has no functions. It holds the shared paths and settings that <code>store.py</code>, <code>search.py</code>, <code>embeddings.py</code>, and <code>evaluate.py</code> all import. Environment variables can override some of the defaults.</p>
+
+    <h2>Paths</h2>
+    <table>
+      <tr><th>Name</th><th>Default</th><th>What it points to</th></tr>
+      <tr><td><code>ROOT</code></td><td>the repository folder</td><td>Parent of the <code>claims</code> package. Used to turn relative image paths back into real files.</td></tr>
+      <tr><td><code>DATA</code></td><td><code>ROOT / "data"</code></td><td>Sample claim files.</td></tr>
+      <tr><td><code>CLAIM_NOTES</code></td><td><code>data/ClaimNotes</code></td><td>One description text file per claim, named <code>CLM001_description.txt</code> and so on.</td></tr>
+      <tr><td><code>VET_NOTES</code></td><td><code>data/VetNotes</code></td><td>One vet-note text file per claim.</td></tr>
+      <tr><td><code>XRAYS</code></td><td><code>data/PetXrays</code></td><td>X-ray images. Filenames start with the pet name, such as <code>emma_...</code>.</td></tr>
+      <tr><td><code>PHOTOS</code></td><td><code>data/PetPhotos</code></td><td>Pet photos, same naming rule.</td></tr>
+      <tr><td><code>POLICIES</code></td><td><code>data/StructuredData/policy_details.csv</code></td><td>One row per claim: pet, breed, clinic, coverage, deductible, co-pay.</td></tr>
+      <tr><td><code>HISTORY</code></td><td><code>data/StructuredData/claim_history.csv</code></td><td>Treatment rows for each claim.</td></tr>
+    </table>
+
+    <h2>Weaviate and model settings</h2>
+    <table>
+      <tr><th>Name</th><th>Default</th><th>What it does</th></tr>
+      <tr><td><code>WEAVIATE_HOST</code></td><td><code>localhost</code></td><td>Where the Weaviate container is reached. Override with the <code>WEAVIATE_HOST</code> environment variable.</td></tr>
+      <tr><td><code>WEAVIATE_PORT</code></td><td><code>8080</code></td><td>Weaviate REST port.</td></tr>
+      <tr><td><code>WEAVIATE_GRPC_PORT</code></td><td><code>50051</code></td><td>Weaviate gRPC port, used by the v4 Python client.</td></tr>
+      <tr><td><code>COLLECTION</code></td><td><code>ClaimDocument</code></td><td>Name of the Weaviate collection that holds the claims.</td></tr>
+      <tr><td><code>CLIP_MODEL</code></td><td><code>openai/clip-vit-base-patch32</code></td><td>Hugging Face model id loaded by <code>embeddings._model()</code>.</td></tr>
+      <tr><td><code>EMBEDDING_API_URL</code></td><td>empty string</td><td>If set, <code>embed_text</code> and <code>embed_image</code> call that API instead of loading CLIP in the current process.</td></tr>
+    </table>
+
+    <pre><code>from claims import config
+print(config.COLLECTION)   # ClaimDocument
+print(config.XRAYS)        # .../data/PetXrays</code></pre>
+  </main>
+</body>
+</html>

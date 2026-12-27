@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vector databases and design patterns</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #191919; color: #e8e4df; }
+    main { max-width: 920px; margin: 0 auto; padding: 40px 24px 80px; }
+    h1 { margin: 0 0 8px; font-size: 1.85rem; }
+    h2 { margin-top: 40px; border-top: 1px solid #3a3532; padding-top: 22px; }
+    h3 { margin: 22px 0 8px; color: #f0a090; }
+    p.lead, .muted { color: #b7b0a8; }
+    a { color: #f0a090; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0 8px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #3a3532; }
+    th { color: #b7b0a8; font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .card { background: #242220; border: 1px solid #3a3532; border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+    ol.flow { padding-left: 1.2rem; }
+    ol.flow li { margin: 8px 0; }
+    .nav { margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="nav"><a href="claims/index.html">claims package guide</a></p>
+    <h1>Vector databases and design patterns</h1>
+    <p class="lead">A summary of the tools and layouts discussed for this claims playbook. Vector search always does the same core job: embed the query, find nearby stored vectors, return the matching records. The tools differ in where those vectors live and how the system is operated.</p>
+
+    <h2>How to read this</h2>
+    <div class="card">
+      Weaviate is a well-known vector database, and it is the serving index in this repo. It is not the most common vector-search tool overall. Elasticsearch and OpenSearch rank higher because they are search engines that added vectors. pgvector is common in production when the data already lives in Postgres. The right choice depends on where the source data lives, how large the collection is, and whether search must answer in real time.
+    </div>
+
+    <h2>Each tool</h2>
+
+    <h3>Elasticsearch</h3>
+    <p>A search engine first. Keyword search, filters, and document lookup are the original job. Vector search is an added feature.</p>
+    <p><strong>Choose it when</strong> you already run Elasticsearch and want semantic search next to full-text search.</p>
+    <p><strong>In this claims case:</strong> it could search notes by keyword and rank X-rays or photos by vector, with a different data model from Weaviate’s named vectors.</p>
+
+    <h3>OpenSearch</h3>
+    <p>The open-source fork of Elasticsearch. Same shape: document and keyword search first, vectors second.</p>
+    <p><strong>Choose it when</strong> you want that search-engine model, often on AWS, without Elasticsearch’s commercial product.</p>
+    <p><strong>In this claims case:</strong> a natural serving index if the rest of the platform is already on AWS and S3.</p>
+
+    <h3>Pinecone</h3>
+    <p>A managed vector service. You send vectors and query them through an API. The vendor runs the cluster.</p>
+    <p><strong>Choose it when</strong> you want hosted search and do not want to operate a database.</p>
+    <p><strong>Tradeoff:</strong> less operational work, less control, a usage bill.</p>
+
+    <h3>Milvus</h3>
+    <p>A distributed vector database built for very large collections, up to billions of vectors. Zilliz Cloud is the managed version.</p>
+    <p><strong>Choose it when</strong> scale is the main problem and you can operate, or pay someone to operate, a distributed system.</p>
+
+    <h3>Qdrant</h3>
+    <p>A dedicated open-source vector engine, usually run as one service. Strong at filtered nearest-neighbor search, such as “nearest claims where clinic = X.”</p>
+    <p><strong>Choose it when</strong> vector search is the product and filters must stay fast.</p>
+
+    <h3>Weaviate</h3>
+    <p>A dedicated open-source vector database. One object can hold ordinary fields plus several named vectors. It also supports BM25 keyword search and hybrid search.</p>
+    <p><strong>Choose it when</strong> you need named vectors, hybrid keyword + vector search, or a local Docker setup like this playbook.</p>
+    <p><strong>In this repo:</strong> each claim is one <code>ClaimDocument</code> object with fields plus <code>text</code>, <code>xray</code>, and <code>photo</code> vectors. Search compares one of those vectors, then returns the claim details stored on the same object.</p>
+
+    <h3>Chroma</h3>
+    <p>A lightweight vector store for local apps and prototypes.</p>
+    <p><strong>Choose it when</strong> you want a simple embedded or small-server setup, not a production cluster.</p>
+
+    <h3>pgvector</h3>
+    <p>A PostgreSQL extension. It adds vector columns and nearest-neighbor search to Postgres. It is not a separate database.</p>
+    <p><strong>Choose it when</strong> claims, policies, and users already live in Postgres, and the vector load is small to medium.</p>
+    <p><strong>Why it is often good in production:</strong> one system for transactions, backups, access control, and search.</p>
+    <p><strong>When it stops being enough:</strong> very large collections, heavy search traffic, or search features that should scale separately from the main database.</p>
+    <p>pgvector is a strong production option only if you also have an operational Postgres. Hive tables on S3 do not replace that.</p>
+
+    <h3>FAISS</h3>
+    <p>A library from Meta, not a database. Your program holds the vectors and searches them in memory or on disk.</p>
+    <p><strong>Choose it when</strong> you need in-process similarity search and will store claim details somewhere else.</p>
+
+    <h2>Comparison</h2>
+    <table>
+      <tr><th>Tool</th><th>What it is</th><th>Typical reason to choose it</th></tr>
+      <tr><td>Elasticsearch / OpenSearch</td><td>Search engine</td><td>Keyword search and filters already matter</td></tr>
+      <tr><td>Pinecone</td><td>Managed vector service</td><td>Hosted search, no cluster to run</td></tr>
+      <tr><td>Milvus</td><td>Distributed vector database</td><td>Hundreds of millions to billions of vectors</td></tr>
+      <tr><td>Qdrant</td><td>Dedicated vector engine</td><td>Filtered vector search</td></tr>
+      <tr><td>Weaviate</td><td>Dedicated vector engine</td><td>Named vectors, hybrid BM25 + vector search</td></tr>
+      <tr><td>Chroma</td><td>Lightweight vector store</td><td>Local demos and small apps</td></tr>
+      <tr><td>pgvector</td><td>Postgres extension</td><td>Vectors should live with existing SQL data</td></tr>
+      <tr><td>FAISS</td><td>Search library</td><td>In-process search, no database server</td></tr>
+    </table>
+
+    <h2>Design pattern: this playbook</h2>
+    <div class="card">
+      Local files in <code>data/</code> are the source. The CSVs are the structured tables. CLIP makes the vectors. Weaviate is the serving index. Search ranks by <code>text</code>, <code>xray</code>, or <code>photo</code>, then returns pet, policy, and history from the same object.
+    </div>
+    <ol class="flow">
+      <li>Read claim notes, X-rays, photos, and policy CSVs.</li>
+      <li>Embed the note, X-ray, and photo with CLIP.</li>
+      <li>Store one Weaviate object per claim.</li>
+      <li>At query time, embed the query and search one named vector.</li>
+    </ol>
+
+    <h2>Design pattern: S3 and Hive tables</h2>
+    <div class="card">
+      S3 plus Hive is a good place to store the claims. It is a weak place to serve interactive vector search. Hive on S3 is built for batch scans and analytics. A claim search needs a low-latency index.
+    </div>
+    <ol class="flow">
+      <li><strong>S3</strong> holds the source files: notes, X-rays, photos, and optionally the embedding files.</li>
+      <li><strong>Hive tables</strong> catalog the structured side: claim id, pet, policy, S3 paths, dates, amounts.</li>
+      <li><strong>A batch or streaming job</strong> reads those tables and files, runs CLIP, and writes vectors.</li>
+      <li><strong>A serving store</strong> holds the vectors plus the fields the search UI must return. That can be Weaviate, OpenSearch, pgvector, or another vector index.</li>
+      <li><strong>The search API</strong> embeds the query, asks the serving store for nearest claims, and uses S3 paths to fetch images if needed.</li>
+    </ol>
+    <p>Hive stays the system of record for which claims exist. The vector store is a derived index, rebuilt or updated when claims change.</p>
+
+    <h3>Serving store if the lake is already on S3</h3>
+    <table>
+      <tr><th>Serving store</th><th>When it fits</th></tr>
+      <tr><td>OpenSearch</td><td>You already run AWS search and want keyword search plus vectors</td></tr>
+      <tr><td>pgvector on Aurora or RDS Postgres</td><td>You want SQL, transactions, and vectors in one operational database</td></tr>
+      <tr><td>Weaviate, Qdrant, or Milvus</td><td>Vector search is the main product, with filters and named vectors</td></tr>
+      <tr><td>Athena or Spark over S3</td><td>Offline evaluation and batch similarity, not live claim lookup</td></tr>
+    </table>
+
+    <h3>Practical claims layout</h3>
+    <ul>
+      <li>S3 for notes and images</li>
+      <li>Hive for claim and policy tables</li>
+      <li>a job that embeds new claims</li>
+      <li>Weaviate or OpenSearch for live search</li>
+      <li>search results return claim id, policy fields, and S3 paths</li>
+    </ul>
+
+    <h2>Design pattern: pgvector in production</h2>
+    <div class="card">
+      Start with pgvector when Postgres is already the system of record and the vector load stays within what one database can carry. Move to a dedicated vector database if scale, search traffic, or features such as named vectors and hybrid search outgrow that.
+    </div>
+    <p>Use a dedicated engine sooner when you have tens or hundreds of millions of vectors, need search to scale separately from transactions, or need first-class hybrid search and multi-tenant isolation.</p>
+
+    <h2>What this playbook is teaching</h2>
+    <p>The important pattern is independent of the brand name:</p>
+    <ol class="flow">
+      <li>Keep source files and tables as the system of record.</li>
+      <li>Embed each modality into a vector.</li>
+      <li>Store the vector next to the record, or in an index keyed by that record.</li>
+      <li>At search time, compare only the chosen vector.</li>
+      <li>Return the rest of the record after the nearest matches are found.</li>
+    </ol>
+    <p class="muted">In this repo, Weaviate is that index. In a lake architecture, S3 and Hive keep the source data, and the vector database is the serving layer on top.</p>
+  </main>
+</body>
+</html>

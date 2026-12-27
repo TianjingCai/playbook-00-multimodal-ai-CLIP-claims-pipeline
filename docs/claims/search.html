@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claims/search.py</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #191919; color: #e8e4df; }
+    main { max-width: 860px; margin: 0 auto; padding: 40px 24px 80px; }
+    a { color: #f0a090; }
+    h1 { margin-bottom: 8px; }
+    h2 { margin-top: 36px; border-top: 1px solid #3a3532; padding-top: 20px; }
+    .muted { color: #b7b0a8; }
+    pre { background: #242220; border: 1px solid #3a3532; border-radius: 10px; padding: 14px 16px; overflow: auto; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .sig { color: #f0a090; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #3a3532; }
+    th { color: #b7b0a8; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="index.html">← claims package</a></p>
+    <h1><code>claims/search.py</code></h1>
+    <p class="muted">Searches the loaded claims. Vector search compares only one named embedding: <code>text</code>, <code>xray</code>, or <code>photo</code>. After Weaviate finds the closest claims, it returns the rest of each object: pet, notes, policy, history, and a similarity score.</p>
+
+    <h2><span class="sig">_near(client, vector, target, limit)</span></h2>
+    <pre><code>def _near(client, vector: List[float], target: str, limit: int) -&gt; List[Dict]:</code></pre>
+    <p>Shared vector-search helper. It asks Weaviate for the <code>limit</code> nearest objects, comparing the query vector with the stored vector named by <code>target</code>.</p>
+    <ul>
+      <li><code>near_vector=vector</code> is the query embedding.</li>
+      <li><code>target_vector=target</code> chooses which stored vector to compare against.</li>
+      <li>Weaviate returns cosine distance. This function converts it to similarity with <code>1 - distance</code>.</li>
+      <li>Each result is the claim’s properties plus <code>similarity</code> and <code>matched_on</code>.</li>
+    </ul>
+    <p>Weaviate does not guess the vector type. The caller names it.</p>
+
+    <h2><span class="sig">by_text(client, text, limit=5)</span></h2>
+    <pre><code>def by_text(client, text: str, limit: int = 5) -&gt; List[Dict]:</code></pre>
+    <p>Embeds the query text and searches the stored <code>text</code> vectors, which came from claim descriptions. Example: <code>"limping after a fall"</code>.</p>
+
+    <h2><span class="sig">by_description(client, text, limit=5)</span></h2>
+    <pre><code>def by_description(client, text: str, limit: int = 5) -&gt; List[Dict]:</code></pre>
+    <p>Also embeds text, but searches the stored <code>photo</code> vectors. This is the text-to-image search. Example: <code>"a curly-haired dog"</code> can find Emma’s Goldendoodle photo because CLIP puts the sentence and the photo in one space.</p>
+
+    <h2><span class="sig">by_xray(client, image, limit=5)</span></h2>
+    <pre><code>def by_xray(client, image, limit: int = 5) -&gt; List[Dict]:</code></pre>
+    <p>Embeds an X-ray and searches stored <code>xray</code> vectors. Searching with a claim’s own X-ray usually returns that claim first, at similarity 1.000.</p>
+
+    <h2><span class="sig">by_photo(client, image, limit=5)</span></h2>
+    <pre><code>def by_photo(client, image, limit: int = 5) -&gt; List[Dict]:</code></pre>
+    <p>Embeds a pet photo and searches stored <code>photo</code> vectors.</p>
+
+    <h2>Which function picks which vector</h2>
+    <table>
+      <tr><th>Function</th><th>Query is embedded as</th><th><code>target_vector</code></th></tr>
+      <tr><td><code>by_text</code></td><td>text</td><td><code>text</code></td></tr>
+      <tr><td><code>by_description</code></td><td>text</td><td><code>photo</code></td></tr>
+      <tr><td><code>by_xray</code></td><td>image</td><td><code>xray</code></td></tr>
+      <tr><td><code>by_photo</code></td><td>image</td><td><code>photo</code></td></tr>
+    </table>
+
+    <h2><span class="sig">keyword(client, text, limit=5, fields=...)</span></h2>
+    <pre><code>def keyword(client, text: str, limit: int = 5, fields=("claim_note", "vet_note")) -&gt; List[Dict]:</code></pre>
+    <p>BM25 keyword search over note text. It does not use CLIP vectors. Results carry a BM25 <code>score</code> instead of cosine similarity. <code>evaluate.py</code> uses this to compare keyword search with CLIP search.</p>
+
+    <h2><span class="sig">describe(result)</span></h2>
+    <pre><code>def describe(result: Dict) -&gt; str:</code></pre>
+    <p>Formats one search hit as the multi-line text printed by <code>search_similar_claims.py</code>: claim id, pet, breed, clinic, similarity or BM25 score, policy coverage, deductible, co-pay, total claimed, and the claim note.</p>
+  </main>
+</body>
+</html>
